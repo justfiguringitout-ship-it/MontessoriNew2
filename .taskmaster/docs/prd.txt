@@ -1,0 +1,258 @@
+# Montessori Activities Platform - Product Requirements Document
+
+## Project Overview
+
+The Montessori Activities Platform is a comprehensive educational content creation and management system designed for educators, parents, and administrators working with Montessori educational methods. The platform provides AI-powered activity generation, content management, user authentication, subscription management, and administrative tools.
+
+## Technical Architecture
+
+### Frontend
+- React 19 with modern hooks and state management
+- Tailwind CSS for styling with custom design system
+- Lucide React icons for consistent iconography
+- React Router for client-side routing
+- Authentication and subscription gating
+- Responsive design for desktop and mobile
+
+### Backend
+- Node.js with Express framework
+- Prisma ORM for database management
+- JWT-based authentication with refresh tokens
+- Stripe integration for subscription management
+- OpenAI integration for content generation
+- Redis for caching and session management
+- Google Cloud Storage for file uploads
+- Email verification and password reset functionality
+
+## Core Features
+
+### 1. Authentication System
+- User registration with email verification
+- Secure login with JWT tokens and refresh mechanism
+- Password reset functionality
+- Protected routes and role-based access control
+- Admin role management
+
+### 2. Subscription Management
+- Three-tier subscription model (Free, Premium, Ultra Premium)
+- Stripe integration for payment processing
+- Usage tracking and limits enforcement
+- Subscription upgrade/downgrade flows
+- Billing management and customer portal
+
+### 3. AI Activity Generation
+- Multi-step activity creation wizard
+- Age-appropriate content customization
+- Real-time generation progress tracking
+- Generated content review and editing
+- Save activities to personal collections
+
+### 4. Educational Content Generators
+- Word worksheet generator with customization options
+- Math worksheet generator with difficulty levels
+- Coloring page generator
+- Custom template creation
+- PDF export functionality
+
+### 5. Content Library & Discovery
+- Personal content library management
+- Community content discovery dashboard
+- Advanced search with filters and categories
+- Content rating and review system
+- Trending and recommended content
+
+### 6. Collections System
+- Create and manage content collections
+- Organize activities by theme, age, or subject
+- Share collections with other users
+- Collection collaboration features
+
+### 7. Admin Dashboard
+- System health monitoring and metrics
+- User analytics and engagement tracking
+- Content moderation queue
+- Business analytics and revenue tracking
+- User management and role assignment
+
+## User Roles
+
+### Free Users
+- 5 activities per month
+- Basic worksheets
+- Community support
+- Limited access to discovery features
+
+### Premium Users ($9.99/month)
+- 50 activities per month
+- All worksheet types
+- Priority support
+- Advanced customization options
+- Full discovery access
+
+### Ultra Premium Users ($19.99/month)
+- Unlimited activities
+- Premium worksheets
+- 1-on-1 support
+- Early access features
+- Custom templates
+- Admin dashboard access
+
+### Administrators
+- Full platform access
+- Content moderation tools
+- User management
+- Analytics and reporting
+- System configuration
+
+## Technical Requirements
+
+### Performance
+- Page load times under 3 seconds
+- Real-time activity generation feedback
+- Efficient caching for content discovery
+- Optimized image and PDF generation
+
+### Security
+- HTTPS everywhere
+- JWT token security
+- Input validation and sanitization
+- Rate limiting on API endpoints
+- Secure file upload handling
+
+### Scalability
+- Horizontal scaling capability
+- Database optimization
+- CDN integration for static assets
+- Background job processing for content generation
+
+## API Endpoints
+
+### Authentication
+- POST /api/auth/register
+- POST /api/auth/login
+- POST /api/auth/logout
+- POST /api/auth/refresh
+- POST /api/auth/verify-email
+- POST /api/auth/forgot-password
+- POST /api/auth/reset-password
+- GET /api/auth/profile
+
+### Subscription
+- POST /api/subscription/checkout
+- POST /api/subscription/portal
+- POST /api/subscription/upgrade
+- POST /api/subscription/cancel
+- GET /api/subscription/status
+
+### Content Generation
+- POST /api/generate/activity
+- GET /api/generate/activity/status/:id
+- POST /api/generate/worksheet
+- POST /api/generate/coloring-page
+
+### Content Management
+- GET /api/content/search
+- GET /api/content/:id
+- POST /api/content/:id/rate
+- POST /api/content/:id/flag
+- GET /api/content/discover/trending
+- GET /api/content/discover/recommendations
+
+### User Management
+- GET /api/user/profile
+- PUT /api/user/profile
+- GET /api/user/subscription
+- GET /api/user/usage
+- GET /api/user/collections
+- POST /api/user/collections
+
+### Admin
+- GET /api/admin/dashboard/overview
+- GET /api/admin/moderation/queue
+- POST /api/admin/moderation/:id/review
+- GET /api/admin/users/analytics
+- GET /api/admin/content/quality-report
+
+## Frontend Components Structure
+
+### Screen Organization (29 total screens)
+1. Landing page (Screen1State1)
+2. Sign in (Screen1State2)
+3. Registration (Screen1State3)
+4. Email verification pending (Screen2State1)
+5. Email verification success (Screen2State2)
+6. Subscription dashboard (Screen3State1)
+7. Plan comparison modal (Screen3State2)
+8. Billing management (Screen3State3)
+9. Activity input collection (Screen4State1)
+10. Activity customization (Screen4State2)
+11. Generation progress (Screen4State3)
+12. Activity results (Screen5State1)
+13. Activity detail modal (Screen5State2)
+14. Save to collection (Screen5State3)
+15. Generator categories (Screen6State1)
+16. Category selected (Screen6State2)
+17. Word worksheet customization (Screen7State1)
+18. Math worksheet customization (Screen7State2)
+19. Generation complete (Screen7State3)
+20. Personal content library (Screen8State1)
+21. Content detail view (Screen8State2)
+22. Discovery dashboard (Screen9State1)
+23. Search results (Screen9State2)
+24. Activity detail page (Screen9State3)
+25. Collections overview (Screen10State1)
+26. Admin main dashboard (Screen12State1)
+27. Moderation queue (Screen13State1)
+28. Business analytics (Screen14State1)
+
+## Success Criteria
+
+### User Experience
+- Intuitive navigation and workflow
+- Responsive design across all devices
+- Fast content generation (under 30 seconds)
+- High user satisfaction scores
+
+### Business Metrics
+- User retention rate >70% after 30 days
+- Conversion rate from free to paid >15%
+- Monthly recurring revenue growth
+- Low churn rate (<5% monthly)
+
+### Technical Metrics
+- 99.9% uptime
+- API response times <500ms
+- Zero security vulnerabilities
+- Successful content generation rate >95%
+
+## Implementation Phases
+
+### Phase 1: Core Infrastructure
+- Authentication system
+- Basic subscription management
+- Core API endpoints
+- Database schema
+
+### Phase 2: Content Generation
+- AI activity generation
+- Worksheet generators
+- PDF export functionality
+- Progress tracking
+
+### Phase 3: Discovery & Collections
+- Content library
+- Search and discovery
+- Collections management
+- Community features
+
+### Phase 4: Admin & Analytics
+- Admin dashboard
+- Content moderation
+- Business analytics
+- Advanced user management
+
+### Phase 5: Polish & Launch
+- Performance optimization
+- Security hardening
+- User testing and feedback
+- Production deployment 
