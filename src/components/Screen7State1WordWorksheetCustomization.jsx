@@ -25,17 +25,20 @@ const Screen7State1WordWorksheetCustomization = () => {
     setGeneratedContent(null);
 
     try {
-      const response = await generationAPI.generateActivity({
-        contentType: 'worksheet_word',
-        childAge: 5, // This can be adjusted or made dynamic later
-        householdItems: [inputWord],
+      const response = await generationAPI.generateWordWorksheet({
+        baseWord: inputWord,
+        fontStyle: selectedFont,
       });
       
-      if (response.data.success) {
-        setGeneratedContent(response.data.activities);
-      } else {
-        throw new Error(response.data.error || 'Failed to generate worksheet');
-      }
+      // The response is a PDF blob. Create a URL and trigger download.
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `word-family-${inputWord}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      
     } catch (err) {
       console.error('Generation failed:', err);
       setError(err.response?.data?.message || err.message || 'An unexpected error occurred.');

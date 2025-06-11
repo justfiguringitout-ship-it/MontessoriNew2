@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import stripe, { isStripeEnabled } from '../../config/stripe.js';
+import { stripe, isStripeEnabled } from '../../config/stripe.js';
 
 const prisma = new PrismaClient();
 

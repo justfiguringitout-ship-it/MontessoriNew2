@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BookOpen, Eye, Heart, Share2, RefreshCw, Download, Star, CheckCircle, Clock, TrendingUp } from 'lucide-react';
+import SaveToCollectionModal from './Screen5State3SaveToCollection'; // Assuming this is the modal component
 
 const Screen5State1ActivityResults = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const [rating, setRating] = useState(0);
   const [hoveredStar, setHoveredStar] = useState(0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedActivity, setSelectedActivity] = useState(null);
 
   // Get generated activities from navigation state, or fall back to static examples
   const generatedActivities = location.state?.generatedActivities;
@@ -75,6 +78,11 @@ const Screen5State1ActivityResults = () => {
   const handleGenerateNew = () => {
     // Navigate back to the input form to generate new activities
     navigate('/generate');
+  };
+
+  const handleSaveClick = (activity) => {
+    setSelectedActivity(activity);
+    setIsModalOpen(true);
   };
 
   return (
@@ -195,7 +203,10 @@ const Screen5State1ActivityResults = () => {
                     <Eye size={14} />
                     View Details
                   </button>
-                  <button className="bg-[#E8F5E8] text-[#2E7D32] h-10 px-3 rounded-[10px] font-medium text-[14px] tracking-[0.2px] hover:bg-[#A5D6A7] transition-all duration-300 flex items-center justify-center gap-2">
+                  <button 
+                    onClick={() => handleSaveClick(activity)}
+                    className="bg-[#E8F5E8] text-[#2E7D32] h-10 px-3 rounded-[10px] font-medium text-[14px] tracking-[0.2px] hover:bg-[#A5D6A7] transition-all duration-300 flex items-center justify-center gap-2"
+                  >
                     <Heart size={14} />
                     Save
                   </button>
@@ -319,6 +330,13 @@ const Screen5State1ActivityResults = () => {
           </div>
         </div>
       </div>
+
+      {isModalOpen && (
+        <SaveToCollectionModal
+          activity={selectedActivity}
+          onClose={() => setIsModalOpen(false)}
+        />
+      )}
     </div>
   );
 };

@@ -182,9 +182,13 @@ model ContentGeneration {
   generationMethod  String   @map("generation_method")
   parameters        Json
   status            String   @default("pending")
+  gcsObjectName     String?  @map("gcs_object_name")
+  tags              String[] @default([])
+  isPublic          Boolean  @default(false) @map("is_public")
   filename          String?
   fileUrl           String?  @map("file_url")
   fileSize          Int?     @map("file_size")
+  mimeType          String?  @map("mime_type")
   thumbnailUrl      String?  @map("thumbnail_url")
   pageCount         Int      @default(1) @map("page_count")
   difficultyLevel   String?  @map("difficulty_level")

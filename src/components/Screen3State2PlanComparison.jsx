@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, X, Check, Crown, Star } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { subscriptionAPI } from '../lib/api';
 
 const Screen3State2PlanComparison = ({ onClose, isOpen = true }) => {
   const [selectedPlan, setSelectedPlan] = useState('premium');
@@ -26,20 +27,26 @@ const Screen3State2PlanComparison = ({ onClose, isOpen = true }) => {
   const handleUpgrade = async (planId) => {
     if (!user) {
       console.error("User is not authenticated. Cannot upgrade.");
+      alert("You must be logged in to upgrade your plan.");
       return;
     }
     
     setIsLoading(true);
-    console.log(`Upgrading user ${user.email} to plan: ${planId}`);
     
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await subscriptionAPI.createCheckoutSession({ planId });
       
-      alert(`Redirecting to Stripe to purchase the ${planId} plan...`);
+      if (response.data.url) {
+        // Redirect to Stripe Checkout
+        window.location.href = response.data.url;
+      } else {
+        throw new Error('Could not retrieve checkout URL.');
+      }
       
     } catch (error) {
-      console.error("Failed to upgrade plan:", error);
-      alert("Something went wrong. Please try again.");
+      console.error("Failed to create checkout session:", error);
+      const errorMessage = error.response?.data?.error || "An unexpected error occurred. Please try again.";
+      alert(`Error: ${errorMessage}`);
     } finally {
       setIsLoading(false);
     }

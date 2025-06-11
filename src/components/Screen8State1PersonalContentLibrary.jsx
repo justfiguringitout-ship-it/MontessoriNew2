@@ -1,114 +1,128 @@
-import React, { useState } from 'react';
-import { BookOpen, Grid, List, Search, Download, Share2, Trash2, Eye, MoreVertical, CheckSquare, Square } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { BookOpen, Grid, List, Search, Download, Share2, Trash2, MoreVertical, CheckSquare, Square, Loader2, AlertCircle, Tag } from 'lucide-react';
+import api from '../lib/api';
+import { debounce } from 'lodash';
 
 const Screen8State1PersonalContentLibrary = () => {
   const [viewMode, setViewMode] = useState('grid');
-  const [selectedFilter, setSelectedFilter] = useState('all');
-  const [selectedAge, setSelectedAge] = useState('all');
-  const [selectedDate, setSelectedDate] = useState('all');
+  const [filters, setFilters] = useState({ type: 'all', age: 'all', date: 'all', tag: 'all' });
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState([]);
-  const [showBulkActions, setShowBulkActions] = useState(false);
+  const [content, setContent] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [allTags, setAllTags] = useState([]);
 
-  const content = [
-    {
-      id: 1,
-      title: '-at Word Family Practice',
-      type: 'Word Worksheet',
-      ageRange: '4-6 years',
-      createdAt: '2024-01-15',
-      fileSize: '1.2 MB',
-      downloads: 12,
-      thumbnail: '📝',
-      status: 'recent'
-    },
-    {
-      id: 2,
-      title: 'Addition to 10',
-      type: 'Math Worksheet',
-      ageRange: '5-7 years',
-      createdAt: '2024-01-12',
-      fileSize: '0.8 MB',
-      downloads: 8,
-      thumbnail: '🔢',
-      status: 'popular'
-    },
-    {
-      id: 3,
-      title: 'Ocean Animals Coloring',
-      type: 'Coloring Page',
-      ageRange: '3-5 years',
-      createdAt: '2024-01-10',
-      fileSize: '2.1 MB',
-      downloads: 24,
-      thumbnail: '🎨',
-      status: 'popular'
-    },
-    {
-      id: 4,
-      title: 'Letter Recognition A-F',
-      type: 'Word Worksheet',
-      ageRange: '3-5 years',
-      createdAt: '2024-01-08',
-      fileSize: '1.5 MB',
-      downloads: 15,
-      thumbnail: '✏️',
-      status: 'recent'
-    },
-    {
-      id: 5,
-      title: 'Counting Practice 1-20',
-      type: 'Math Worksheet',
-      ageRange: '4-6 years',
-      createdAt: '2024-01-05',
-      fileSize: '1.0 MB',
-      downloads: 6,
-      thumbnail: '🔢',
-      status: 'normal'
-    },
-    {
-      id: 6,
-      title: 'Pattern Recognition Shapes',
-      type: 'Math Worksheet',
-      ageRange: '5-7 years',
-      createdAt: '2024-01-03',
-      fileSize: '0.9 MB',
-      downloads: 11,
-      thumbnail: '🔺',
-      status: 'normal'
-    }
-  ];
+  const debounceSearch = useCallback(debounce((query) => setDebouncedSearchQuery(query), 300), []);
 
-  const filteredContent = content.filter(item => {
-    const matchesType = selectedFilter === 'all' || item.type.toLowerCase().includes(selectedFilter.toLowerCase());
-    const matchesAge = selectedAge === 'all' || item.ageRange === selectedAge;
-    const matchesSearch = searchQuery === '' || item.title.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesType && matchesAge && matchesSearch;
-  });
+  useEffect(() => {
+    debounceSearch(searchQuery);
+  }, [searchQuery, debounceSearch]);
+
+  useEffect(() => {
+    const fetchContent = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const params = {
+          q: debouncedSearchQuery,
+          contentType: filters.type !== 'all' ? filters.type : undefined,
+          targetAge: filters.age !== 'all' ? filters.age.split('-')[0] : undefined,
+          tag: filters.tag !== 'all' ? filters.tag : undefined,
+        };
+        const response = await api.get('/content/search', { params });
+        setContent(response.data);
+
+        // Extract unique tags from the response
+        const uniqueTags = [...new Set(response.data.flatMap(item => item.tags || []))];
+        setAllTags(uniqueTags);
+
+      } catch (err) {
+        setError('Failed to fetch your content library.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchContent();
+  }, [debouncedSearchQuery, filters]);
+
+  const handleFilterChange = (filterName, value) => {
+    setFilters(prev => ({ ...prev, [filterName]: value }));
+  };
 
   const handleItemSelect = (itemId) => {
-    setSelectedItems(prev => {
-      const newSelected = prev.includes(itemId) 
-        ? prev.filter(id => id !== itemId)
-        : [...prev, itemId];
-      setShowBulkActions(newSelected.length > 0);
-      return newSelected;
-    });
+    setSelectedItems(prev => prev.includes(itemId) ? prev.filter(id => id !== itemId) : [...prev, itemId]);
   };
 
   const handleSelectAll = () => {
-    if (selectedItems.length === filteredContent.length) {
+    if (selectedItems.length === content.length) {
       setSelectedItems([]);
-      setShowBulkActions(false);
     } else {
-      setSelectedItems(filteredContent.map(item => item.id));
-      setShowBulkActions(true);
+      setSelectedItems(content.map(item => item.id));
+    }
+  };
+  
+  const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const renderContent = () => {
+    if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="animate-spin text-green-600" size={32} /></div>;
+    if (error) return <div className="text-red-500 p-8 text-center"><AlertCircle className="inline-block mr-2" />{error}</div>;
+    if (content.length === 0) return <div className="p-8 text-center text-gray-500">No content found. Try adjusting your search or filters.</div>;
+
+    if (viewMode === 'grid') {
+      return (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {content.map((item) => (
+            <div key={item.id} className="bg-white rounded-lg p-4 shadow-sm border group transition-all hover:shadow-md">
+              <div className="w-full h-32 bg-gray-100 rounded-md flex items-center justify-center mb-4">
+                <span className="text-3xl">📄</span>
+              </div>
+              <h3 className="font-semibold text-sm truncate mb-1">{item.parameters.title || 'Generated Content'}</h3>
+              <p className="text-xs text-gray-500 mb-2 capitalize">{item.contentType.replace('_', ' ')}</p>
+              <div className="flex flex-wrap gap-1 mb-2">
+                {(item.tags || []).map(tag => (
+                  <span key={tag} className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{tag}</span>
+                ))}
+              </div>
+              <p className="text-xs text-gray-400">Created: {formatDate(item.createdAt)}</p>
+            </div>
+          ))}
+        </div>
+      );
+    } else {
+      return (
+        <div className="bg-white rounded-lg shadow-sm border">
+          {content.map((item) => (
+            <div key={item.id} className="p-4 border-b flex items-center gap-4 group">
+              <div className="w-12 h-12 bg-gray-100 rounded-md flex items-center justify-center text-2xl">📄</div>
+              <div className="flex-grow">
+                <h3 className="font-semibold text-sm">{item.parameters.title || 'Generated Content'}</h3>
+                <p className="text-xs text-gray-500 capitalize">{item.contentType.replace('_', ' ')}</p>
+              </div>
+              <div className="flex-shrink-0 flex flex-wrap gap-1 max-w-xs">
+                {(item.tags || []).map(tag => (
+                  <span key={tag} className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full">{tag}</span>
+                ))}
+              </div>
+              <p className="text-xs text-gray-400 w-24 text-right">{formatDate(item.createdAt)}</p>
+            </div>
+          ))}
+        </div>
+      );
     }
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const [showBulkActions, setShowBulkActions] = useState(false);
+
+  const handleSelectAllBulk = () => {
+    if (selectedItems.length === content.length) {
+      setSelectedItems([]);
+      setShowBulkActions(false);
+    } else {
+      setSelectedItems(content.map(item => item.id));
+      setShowBulkActions(true);
+    }
   };
 
   const totalStorage = '45.2 MB';
@@ -191,8 +205,8 @@ const Screen8State1PersonalContentLibrary = () => {
               {/* Filters */}
               <div className="flex items-center gap-3">
                 <select
-                  value={selectedFilter}
-                  onChange={(e) => setSelectedFilter(e.target.value)}
+                  value={filters.type}
+                  onChange={(e) => handleFilterChange('type', e.target.value)}
                   className="h-10 px-3 rounded-[10px] border border-[#E8E8E8] focus:border-[#2E7D32] bg-[#FFFFFF] text-[#2C2C2C] outline-none"
                 >
                   <option value="all">All Types</option>
@@ -202,8 +216,8 @@ const Screen8State1PersonalContentLibrary = () => {
                 </select>
 
                 <select
-                  value={selectedAge}
-                  onChange={(e) => setSelectedAge(e.target.value)}
+                  value={filters.age}
+                  onChange={(e) => handleFilterChange('age', e.target.value)}
                   className="h-10 px-3 rounded-[10px] border border-[#E8E8E8] focus:border-[#2E7D32] bg-[#FFFFFF] text-[#2C2C2C] outline-none"
                 >
                   <option value="all">All Ages</option>
@@ -213,8 +227,8 @@ const Screen8State1PersonalContentLibrary = () => {
                 </select>
 
                 <select
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
+                  value={filters.date}
+                  onChange={(e) => handleFilterChange('date', e.target.value)}
                   className="h-10 px-3 rounded-[10px] border border-[#E8E8E8] focus:border-[#2E7D32] bg-[#FFFFFF] text-[#2C2C2C] outline-none"
                 >
                   <option value="all">All Dates</option>
@@ -253,7 +267,7 @@ const Screen8State1PersonalContentLibrary = () => {
           {/* Results Count */}
           <div className="flex items-center justify-between">
             <p className="text-[14px] text-[#5C5C5C]">
-              Showing {filteredContent.length} of {content.length} items
+              Showing {content.length} of {content.length} items
             </p>
             
             {/* Bulk Actions */}
@@ -274,147 +288,18 @@ const Screen8State1PersonalContentLibrary = () => {
             )}
           </div>
         </div>
-
-        {/* Content Grid/List */}
-        {viewMode === 'grid' ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredContent.map((item) => (
-              <div
-                key={item.id}
-                className="bg-[#FFFFFF] rounded-2xl p-4 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-[#E8E8E8] hover:shadow-[0_4px_16px_rgba(0,0,0,0.1)] hover:scale-[1.02] transition-all duration-300 group"
-              >
-                {/* Selection Checkbox */}
-                <div className="flex items-center justify-between mb-3">
-                  <button
-                    onClick={() => handleItemSelect(item.id)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-                  >
-                    {selectedItems.includes(item.id) ? (
-                      <CheckSquare className="text-[#2E7D32]" size={18} />
-                    ) : (
-                      <Square className="text-[#8C8C8C]" size={18} />
-                    )}
-                  </button>
-                  <button className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <MoreVertical className="text-[#8C8C8C]" size={16} />
-                  </button>
-                </div>
-
-                {/* Thumbnail */}
-                <div className="w-full h-32 bg-[#F8F9F8] rounded-xl flex items-center justify-center mb-4 relative overflow-hidden">
-                  <span className="text-[32px]">{item.thumbnail}</span>
-                  <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-10 transition-all duration-300 flex items-center justify-center">
-                    <Eye className="text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300" size={24} />
-                  </div>
-                </div>
-
-                {/* Content Info */}
-                <div className="space-y-2">
-                  <h3 className="text-[14px] font-medium text-[#2C2C2C] line-clamp-2">{item.title}</h3>
-                  <p className="text-[12px] text-[#8C8C8C]">{item.type} • {item.ageRange}</p>
-                  
-                  <div className="flex items-center justify-between text-[12px] text-[#8C8C8C]">
-                    <span>{formatDate(item.createdAt)}</span>
-                    <span>{item.fileSize}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 text-[12px] text-[#8C8C8C]">
-                      <Download size={10} />
-                      {item.downloads}
-                    </div>
-                    <div className="flex gap-1">
-                      <button className="w-6 h-6 bg-[#F8F9F8] rounded-md flex items-center justify-center hover:bg-[#E8F5E8] hover:text-[#2E7D32] transition-colors">
-                        <Download size={12} />
-                      </button>
-                      <button className="w-6 h-6 bg-[#F8F9F8] rounded-md flex items-center justify-center hover:bg-[#E8F5E8] hover:text-[#2E7D32] transition-colors">
-                        <Share2 size={12} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="bg-[#FFFFFF] rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-[#E8E8E8] overflow-hidden">
-            {/* List Header */}
-            <div className="border-b border-[#E8E8E8] px-6 py-4 bg-[#F8F9F8]">
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={handleSelectAll}
-                  className="flex items-center gap-2 text-[12px] font-medium text-[#2E7D32]"
-                >
-                  {selectedItems.length === filteredContent.length ? (
-                    <CheckSquare size={16} />
-                  ) : (
-                    <Square size={16} />
-                  )}
-                  Select All
-                </button>
-                <span className="text-[12px] text-[#8C8C8C]">Title</span>
-              </div>
+        
+        {/* Tag Filters */}
+        <div className="max-w-7xl mx-auto px-8 mb-8">
+            <div className="flex flex-wrap gap-2">
+                <button onClick={() => handleFilterChange('tag', 'all')} className={`px-3 py-1 text-sm rounded-full transition-colors ${filters.tag === 'all' ? 'bg-green-600 text-white' : 'bg-gray-200 hover:bg-gray-300'}`}>All Tags</button>
+                {allTags.map(tag => (
+                    <button key={tag} onClick={() => handleFilterChange('tag', tag)} className={`px-3 py-1 text-sm rounded-full transition-colors capitalize ${filters.tag === tag ? 'bg-green-600 text-white' : 'bg-gray-200 hover:bg-gray-300'}`}>{tag}</button>
+                ))}
             </div>
+        </div>
 
-            {/* List Items */}
-            <div className="divide-y divide-[#F0F0F0]">
-              {filteredContent.map((item) => (
-                <div
-                  key={item.id}
-                  className="px-6 py-4 hover:bg-[#F8F9F8] transition-colors duration-200 group"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Selection */}
-                    <button
-                      onClick={() => handleItemSelect(item.id)}
-                      className="opacity-50 group-hover:opacity-100 transition-opacity duration-200"
-                    >
-                      {selectedItems.includes(item.id) ? (
-                        <CheckSquare className="text-[#2E7D32]" size={16} />
-                      ) : (
-                        <Square className="text-[#8C8C8C]" size={16} />
-                      )}
-                    </button>
-
-                    {/* Thumbnail */}
-                    <div className="w-12 h-12 bg-[#F8F9F8] rounded-lg flex items-center justify-center flex-shrink-0">
-                      <span className="text-[16px]">{item.thumbnail}</span>
-                    </div>
-
-                    {/* Content Info */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-[14px] font-medium text-[#2C2C2C] truncate">{item.title}</h3>
-                      <p className="text-[12px] text-[#8C8C8C]">{item.type} • {item.ageRange}</p>
-                    </div>
-
-                    {/* Metadata */}
-                    <div className="flex items-center gap-8 text-[12px] text-[#8C8C8C]">
-                      <span className="w-20 text-right">{formatDate(item.createdAt)}</span>
-                      <span className="w-16 text-right">{item.fileSize}</span>
-                      <div className="flex items-center gap-1 w-12 justify-end">
-                        <Download size={10} />
-                        {item.downloads}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                      <button className="w-8 h-8 bg-[#F8F9F8] rounded-lg flex items-center justify-center hover:bg-[#E8F5E8] hover:text-[#2E7D32] transition-colors">
-                        <Download size={14} />
-                      </button>
-                      <button className="w-8 h-8 bg-[#F8F9F8] rounded-lg flex items-center justify-center hover:bg-[#E8F5E8] hover:text-[#2E7D32] transition-colors">
-                        <Share2 size={14} />
-                      </button>
-                      <button className="w-8 h-8 bg-[#F8F9F8] rounded-lg flex items-center justify-center hover:bg-[#FFE8E8] hover:text-[#D32F2F] transition-colors">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        {renderContent()}
       </div>
     </div>
   );

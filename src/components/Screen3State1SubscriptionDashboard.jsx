@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { BookOpen, Crown, TrendingUp, Calendar, FileText, Settings, ChevronDown, ChevronUp, Download } from 'lucide-react';
+import { subscriptionAPI } from '../lib/api';
 
 const Screen3State1SubscriptionDashboard = () => {
   const [showBillingHistory, setShowBillingHistory] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const currentPlan = {
     name: 'Starter',
@@ -16,6 +18,24 @@ const Screen3State1SubscriptionDashboard = () => {
     activitiesLimit: 8,
     worksheetsGenerated: 18,
     nextBillingDate: 'March 15, 2024'
+  };
+
+  const handleManageBilling = async () => {
+    setIsLoading(true);
+    try {
+      const response = await subscriptionAPI.createPortalSession();
+      if (response.data.url) {
+        window.location.href = response.data.url;
+      } else {
+        throw new Error('Could not retrieve customer portal URL.');
+      }
+    } catch (error) {
+      console.error("Failed to create customer portal session:", error);
+      const errorMessage = error.response?.data?.error || "An unexpected error occurred. Please try again.";
+      alert(`Error: ${errorMessage}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const billingHistory = [
@@ -91,7 +111,11 @@ const Screen3State1SubscriptionDashboard = () => {
                   <button className="bg-[#2E7D32] text-[#FAFAFA] h-11 px-4 rounded-xl font-medium text-base tracking-[0.2px] shadow-[0_2px_8px_rgba(46,125,50,0.16)] hover:bg-[#1B5E20] hover:shadow-[0_4px_12px_rgba(46,125,50,0.24)] transition-all duration-300">
                     Upgrade Plan
                   </button>
-                  <button className="border-2 border-[#2E7D32] text-[#2E7D32] bg-transparent h-11 px-4 rounded-xl font-medium text-base tracking-[0.2px] hover:bg-[#E8F5E8] transition-all duration-300 flex items-center gap-2">
+                  <button 
+                    onClick={handleManageBilling}
+                    disabled={isLoading}
+                    className="border-2 border-[#2E7D32] text-[#2E7D32] bg-transparent h-11 px-4 rounded-xl font-medium text-base tracking-[0.2px] hover:bg-[#E8F5E8] transition-all duration-300 flex items-center gap-2 disabled:opacity-50"
+                  >
                     <Settings size={16} />
                     Manage Billing
                   </button>

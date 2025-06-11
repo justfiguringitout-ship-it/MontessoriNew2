@@ -1,5 +1,5 @@
-import PDFDocument from 'pdfkit';
-import fs from 'fs';
+import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
+import fs from 'fs/promises';
 import path from 'path';
 
 export class PDFGenerationService {
@@ -21,6 +21,82 @@ export class PDFGenerationService {
         right: 72
       }
     };
+  }
+
+  /**
+   * Creates a new PDF document.
+   * @returns {Promise<PDFDocument>} A new PDFDocument instance.
+   */
+  async createNewPDF() {
+    const pdfDoc = await PDFDocument.create();
+    return pdfDoc;
+  }
+
+  /**
+   * Adds a new page to the PDF document.
+   * @param {PDFDocument} pdfDoc - The PDF document to add the page to.
+   * @returns {PDFPage} The newly created page.
+   */
+  addPage(pdfDoc) {
+    const page = pdfDoc.addPage();
+    return page;
+  }
+
+  /**
+   * Embeds a standard font into the PDF document.
+   * @param {PDFDocument} pdfDoc - The PDF document.
+   * @param {string} fontName - The name of the standard font (e.g., StandardFonts.Helvetica).
+   * @returns {Promise<PDFFont>} The embedded font.
+   */
+  async embedFont(pdfDoc, fontName = StandardFonts.Helvetica) {
+    const font = await pdfDoc.embedFont(fontName);
+    return font;
+  }
+
+  /**
+   * Adds text to a page in the PDF document.
+   * @param {object} options - The options for adding text.
+   * @param {PDFPage} options.page - The page to add the text to.
+   * @param {string} options.text - The text to add.
+   * @param {PDFFont} options.font - The font to use.
+   * @param {number} options.size - The font size.
+   * @param {number} options.x - The x coordinate.
+   * @param {number} options.y - The y coordinate.
+   * @param {rgb} [options.color] - The color of the text.
+   */
+  drawText({ page, text, font, size, x, y, color = rgb(0, 0, 0) }) {
+    page.drawText(text, { x, y, font, size, color });
+  }
+
+  /**
+   * Saves the PDF document to a buffer.
+   * @param {PDFDocument} pdfDoc - The PDF document to save.
+   * @returns {Promise<Buffer>} A promise that resolves with the PDF as a Buffer.
+   */
+  async saveToBuffer(pdfDoc) {
+    const pdfBytes = await pdfDoc.save();
+    return Buffer.from(pdfBytes);
+  }
+
+  /**
+   * Example of creating a simple PDF.
+   * @returns {Promise<Buffer>} A promise that resolves with the generated PDF as a Buffer.
+   */
+  async createSamplePDF() {
+    const pdfDoc = await this.createNewPDF();
+    const page = this.addPage(pdfDoc);
+    const font = await this.embedFont(pdfDoc);
+
+    this.drawText({
+      page,
+      text: 'Hello, World!',
+      font,
+      size: 50,
+      x: 50,
+      y: page.getHeight() - 100,
+    });
+
+    return this.saveToBuffer(pdfDoc);
   }
 
   createDocument(options = {}) {

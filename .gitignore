@@ -43,3 +43,6 @@ node_modules/
 # Task files
 tasks.json
 tasks/ 
+# Sensitive files
+backend/gcs-service-account.json
+backend/.env.backup*

@@ -119,6 +119,7 @@ export const handleStripeWebhook = async (req, res) => {
   let event;
 
   try {
+    // Use the rawBody saved by our custom middleware
     event = stripe.webhooks.constructEvent(req.rawBody, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
     console.error(`❌ Error verifying webhook signature: ${err.message}`);

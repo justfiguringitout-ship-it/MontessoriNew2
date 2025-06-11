@@ -4,6 +4,8 @@ import { ErrorHandlerService } from './ErrorHandlerService.js';
 import { ContentValidationService } from '../validation/ContentValidationService.js';
 import { FileService } from '../file/FileService.js';
 import { UsageTrackingService } from '../usage/UsageTrackingService.js';
+import { PDFGenerationService } from '../file/PDFGenerationService.js';
+import { ActivityGenerationService } from './ActivityGenerationService.js';
 
 const prisma = new PrismaClient();
 
@@ -17,6 +19,8 @@ export class WordFamilyService {
     this.validator = new ContentValidationService();
     this.fileService = new FileService();
     this.usageTracker = new UsageTrackingService();
+    this.pdfService = new PDFGenerationService();
+    this.activityService = new ActivityGenerationService();
 
     // Fallback word families for when API calls fail
     this.fallbackWordFamilies = {
@@ -431,5 +435,105 @@ export class WordFamilyService {
         error: error.message
       };
     }
+  }
+
+  /**
+   * Generates a word family worksheet PDF.
+   * @param {object} options - The options for worksheet generation.
+   * @param {string} options.baseWord - The base word for the family (e.g., "cat").
+   * @param {string} options.fontStyle - The font style for the worksheet (e.g., "Dotted Trace").
+   * @param {number} [options.wordCount] - The number of words to generate.
+   * @returns {Promise<Buffer>} A promise that resolves with the generated PDF as a Buffer.
+   */
+  async generateWorksheet({ baseWord, fontStyle, wordCount = 10 }) {
+    try {
+      // 1. Generate a list of related words using an AI prompt
+      const wordList = await this.generateWordList(baseWord, wordCount);
+
+      // 2. Generate tags based on the words
+      const tags = await this.generateTags(baseWord, wordList);
+
+      // 3. Create the PDF with the generated words
+      const pdfBuffer = await this.createWorksheetPDF(baseWord, wordList, fontStyle);
+      
+      return { pdfBuffer, tags };
+    } catch (error) {
+      console.error('Error generating word family worksheet:', error);
+      throw new Error('Failed to generate word family worksheet.');
+    }
+  }
+
+  /**
+   * Uses an AI service to generate a list of words belonging to the same family.
+   * @private
+   */
+  async generateWordList(baseWord, wordCount) {
+    const prompt = `Generate a list of ${wordCount} words that belong to the same word family as "${baseWord}". The words should be simple and appropriate for a child learning to read. Return only a comma-separated list.`;
+    
+    // This is a simplified call; in a real scenario, you might have a dedicated prompt/model for this.
+    // Reusing activityService for its connection to the LLM.
+    const response = await this.activityService.llmProvider.generateText(prompt);
+
+    const wordList = response.split(',').map(word => word.trim());
+    return wordList;
+  }
+
+  /**
+   * Generates a list of relevant tags for the content.
+   * @private
+   */
+  async generateTags(baseWord, wordList) {
+    try {
+      const prompt = `Based on the word family for "${baseWord}" which includes the words: ${wordList.join(', ')}, generate 3-5 relevant, single-word, lowercase tags for categorizing this educational content. Examples: phonics, reading, tracing, animals. Return only a comma-separated list.`;
+      
+      const response = await this.activityService.llmProvider.generateText(prompt);
+      
+      const tags = response.split(',').map(tag => tag.trim().toLowerCase());
+      return tags;
+    } catch (error) {
+      console.error('Error generating tags, returning default tags.', error);
+      return ['word-family', baseWord.toLowerCase()];
+    }
+  }
+
+  /**
+   * Creates the PDF document for the worksheet.
+   * @private
+   */
+  async createWorksheetPDF(baseWord, wordList, fontStyle) {
+    const pdfDoc = await this.pdfService.createNewPDF();
+    const page = this.pdfService.addPage(pdfDoc);
+
+    // TODO: Implement logic to load custom fonts based on fontStyle
+    const font = await this.pdfService.embedFont(pdfDoc); // Using standard font for now
+
+    const { width, height } = page.getSize();
+    let y = height - 60;
+
+    // Add a title
+    this.pdfService.drawText({
+      page,
+      text: `The "${baseWord}" Word Family`,
+      font,
+      size: 24,
+      x: 50,
+      y,
+    });
+    y -= 40;
+
+    // Add the list of words
+    for (const word of wordList) {
+      this.pdfService.drawText({
+        page,
+        text: word,
+        font,
+        size: 18,
+        x: 70,
+        y,
+      });
+      y -= 30;
+    }
+
+    return this.pdfService.saveToBuffer(pdfDoc);
   }
 }

@@ -95,9 +95,9 @@ export const checkUsageLimit = async (req, res, next) => {
     
     // Define usage limits per tier
     const usageLimits = {
-      free: 3,           // 3 generations per month
-      premium: 10,       // 10 generations per month  
-      ultra_premium: -1  // Unlimited (-1 means no limit)
+      free: 3,        // 3 generations per month
+      starter: 15,      // 15 generations per month
+      premium: -1     // Unlimited (-1 means no limit)
     };
 
     const limit = usageLimits[tier];
@@ -136,13 +136,13 @@ export const checkUsageLimit = async (req, res, next) => {
 
 /**
  * Middleware to check if user has access to a specific tier feature
- * @param {string} requiredTier - Minimum tier required ('free', 'premium', 'ultra_premium')
+ * @param {string} requiredTier - Minimum tier required ('free', 'starter', 'premium')
  */
 export const requireTier = (requiredTier) => {
   const tierHierarchy = {
     free: 0,
-    premium: 1,
-    ultra_premium: 2
+    starter: 1,
+    premium: 2
   };
 
   return (req, res, next) => {

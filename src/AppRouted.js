@@ -35,6 +35,8 @@ import Screen13State1ModerationQueue from './components/Screen13State1Moderation
 import Screen14State1BusinessAnalytics from './components/Screen14State1BusinessAnalytics';
 import ForgotPasswordForm from './components/auth/ForgotPasswordForm';
 import ResetPasswordForm from './components/auth/ResetPasswordForm';
+import ColoringPageGenerator from './components/ColoringPageGenerator';
+import DiscoverPage from './components/DiscoverPage';
 
 import './App.css';
 
@@ -96,6 +98,10 @@ function AppRouted({ setShowRouted }) {
             <Route path="/admin/moderation" element={<Screen13State1ModerationQueue />} />
             <Route path="/admin/analytics" element={<Screen14State1BusinessAnalytics />} />
             
+            {/* Temp route for coloring page generator */}
+            <Route path="/generators/coloring" element={<ProtectedRoute><ColoringPageGenerator /></ProtectedRoute>} />
+            <Route path="/discover" element={<DiscoverPage />} />
+
             {/* Default redirect */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

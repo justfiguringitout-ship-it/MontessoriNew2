@@ -45,66 +45,51 @@ const refreshApi = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true,
 });
 
 // Add a response interceptor to handle automatic token refresh
 api.interceptors.response.use(
-  (response) => {
-    // If the response is successful, just return it
-    return response;
-  },
+  (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    // Check if the error is 401 and we haven't already tried to refresh
+    // Check if the error is 401 and we haven't already retried
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      const refreshToken = getRefreshToken();
-      
-      if (refreshToken) {
-        try {
-          console.log('Access token expired, attempting to refresh...');
-          
-          // Use the separate refreshApi instance to avoid interceptor loops
-          const response = await refreshApi.post('/auth/refresh', { refreshToken });
-          const { accessToken: newAccessToken, refreshToken: newRefreshToken } = response.data;
-          
-          // Update stored tokens
-          setTokens(newAccessToken, newRefreshToken);
-          
-          // Update the Authorization header for the original request
-          originalRequest.headers['Authorization'] = `Bearer ${newAccessToken}`;
-          
-          console.log('Token refreshed successfully, retrying original request...');
-          
-          // Retry the original request with the new token
-          return api(originalRequest);
-        } catch (refreshError) {
-          console.error('Token refresh failed:', refreshError);
-          
-          // If refresh fails, clear tokens and redirect to login
+      try {
+        const refreshToken = getRefreshToken();
+        if (!refreshToken) {
+          // If no refresh token is available, we can't refresh.
           clearTokens();
-          
-          // If we're not already on the login page, redirect
-          if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
-            window.location.href = '/login';
+          if (window.location.pathname !== '/auth/login') {
+            window.location.href = '/auth/login';
           }
-          
-          return Promise.reject(refreshError);
+          return Promise.reject(error);
         }
-      } else {
-        // No refresh token available, clear tokens and redirect
-        console.log('No refresh token available, redirecting to login...');
-        clearTokens();
+
+        console.log('Access token expired. Attempting to refresh...');
+        const { data } = await refreshApi.post('/auth/refresh', { refreshToken });
+
+        setTokens(data.accessToken, data.refreshToken);
+
+        // Update the authorization header with the new token
+        originalRequest.headers['Authorization'] = `Bearer ${data.accessToken}`;
         
-        if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
-          window.location.href = '/login';
+        console.log('Token refreshed successfully. Retrying original request...');
+        return api(originalRequest);
+        
+      } catch (refreshError) {
+        console.error('Unable to refresh token:', refreshError);
+        clearTokens();
+        if (window.location.pathname !== '/auth/login') {
+          window.location.href = '/auth/login';
         }
+        return Promise.reject(refreshError);
       }
     }
 
-    // For all other errors, or if retry failed, reject the promise
     return Promise.reject(error);
   }
 );
@@ -115,47 +100,91 @@ export const authAPI = {
   login: (data) => api.post('/auth/login', data),
   logout: (refreshToken) => api.post('/auth/logout', { refreshToken }),
   getProfile: () => api.get('/auth/profile'),
-  refreshToken: (refreshToken) => api.post('/auth/refresh', { refreshToken }),
-  // Add other auth-related calls here
+  refreshToken: (refreshToken) => refreshApi.post('/auth/refresh', { refreshToken }),
 };
 
 export const generationAPI = {
-  generateActivity: (data) => api.post('/generate/activity', data),
-  // Add other generation-related calls here
+  generateActivity(data) {
+    return api.post('/generate/activity', data);
+  },
+  generateWordWorksheet(data) {
+    return api.post('/generate/worksheet', data, { responseType: 'blob' });
+  },
+  generateColoringPage(data) {
+    return api.post('/generate/coloring-page', data, { responseType: 'blob' });
+  },
 };
 
 export const subscriptionAPI = {
-  createCheckoutSession: (data) => api.post('/subscription/create-checkout-session', data),
-  createPortalSession: () => api.post('/subscription/create-portal-session'),
+  createCheckoutSession(data) {
+    return api.post('/subscription/create-checkout-session', data);
+  },
+  createPortalSession() {
+    return api.post('/subscription/create-portal-session');
+  },
 };
 
 // Content API functions
 export const contentAPI = {
-  search: (params) => api.get('/content/search', { params }),
-  getById: (id) => api.get(`/content/${id}`),
-  rate: (id, data) => api.post(`/content/${id}/rate`, data),
-  flag: (id, data) => api.post(`/content/${id}/flag`, data),
-  getTrending: () => api.get('/content/discover/trending'),
-  getRecommendations: (params) => api.get('/content/discover/recommendations', { params }),
+  search(params) {
+    return api.get('/content/search', { params });
+  },
+  getById(id) {
+    return api.get(`/content/${id}`);
+  },
+  rate(id, data) {
+    return api.post(`/content/${id}/rate`, data);
+  },
+  flag(id, data) {
+    return api.post(`/content/${id}/flag`, data);
+  },
+  getTrending() {
+    return api.get('/content/discover/trending');
+  },
+  getRecommendations(params) {
+    return api.get('/content/discover/recommendations', { params });
+  },
 };
 
 // User API functions
 export const userAPI = {
-  getProfile: () => api.get('/user/profile'),
-  updateProfile: (data) => api.put('/user/profile', data),
-  getSubscription: () => api.get('/user/subscription'),
-  getUsage: () => api.get('/user/usage'),
-  getCollections: () => api.get('/user/collections'),
-  createCollection: (data) => api.post('/user/collections', data),
+  getProfile() {
+    return api.get('/user/profile');
+  },
+  updateProfile(data) {
+    return api.put('/user/profile', data);
+  },
+  getSubscription() {
+    return api.get('/user/subscription');
+  },
+  getUsage() {
+    return api.get('/user/usage');
+  },
+  getCollections() {
+    return api.get('/user/collections');
+  },
+  createCollection(data) {
+    return api.post('/user/collections', data);
+  },
 };
 
 // Admin API functions
 export const adminAPI = {
-  getDashboardOverview: () => api.get('/admin/dashboard/overview'),
-  getModerationQueue: (params) => api.get('/admin/moderation/queue', { params }),
-  reviewModerationItem: (itemId, data) => api.post(`/admin/moderation/${itemId}/review`, data),
-  getUserAnalytics: (params) => api.get('/admin/users/analytics', { params }),
-  getContentQualityReport: () => api.get('/admin/content/quality-report'),
+  getDashboardOverview() {
+    return api.get('/admin/dashboard/overview');
+  },
+  getModerationQueue(params) {
+    return api.get('/admin/moderation/queue', { params });
+  },
+  reviewModerationItem(itemId, data) {
+    return api.post(`/admin/moderation/${itemId}/review`, data);
+  },
+  getUserAnalytics(params) {
+    return api.get('/admin/users/analytics', { params });
+  },
+  getContentQualityReport() {
+    return api.get('/admin/content/quality-report');
+  },
 };
 
 export default api;

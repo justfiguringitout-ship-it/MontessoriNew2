@@ -1,58 +1,64 @@
-import React, { useState } from 'react';
-import { BookOpen, Plus, Search, Lock, Users, Eye, Star, MoreVertical } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { BookOpen, Plus, Search, Lock, Users, Eye, Star, MoreVertical, Loader2, AlertCircle } from 'lucide-react';
+import api from '../lib/api';
 
 const Screen10State1CollectionsOverview = () => {
   const [activeTab, setActiveTab] = useState('my-collections');
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [sortBy, setSortBy] = useState('updated');
+  const [myCollections, setMyCollections] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
+  // State for the create modal
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [newCollectionDesc, setNewCollectionDesc] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
 
-  const myCollections = [
-    {
-      id: 1,
-      title: 'STEM Adventures',
-      description: 'Science experiments and engineering challenges for curious minds',
-      itemCount: 24,
-      isPrivate: false,
-      lastUpdated: '2 days ago',
-      preview: ['🧪', '🔬', '🌋'],
-      subscribers: 45,
-      views: 234
-    },
-    {
-      id: 2,
-      title: 'Rainy Day Activities',
-      description: 'Indoor activities to keep kids engaged when stuck inside',
-      itemCount: 18,
-      isPrivate: true,
-      lastUpdated: '1 week ago',
-      preview: ['🎨', '📚', '🧩'],
-      subscribers: 0,
-      views: 67
-    },
-    {
-      id: 3,
-      title: 'Fine Motor Skills',
-      description: 'Activities to develop hand strength and coordination',
-      itemCount: 32,
-      isPrivate: false,
-      lastUpdated: '3 days ago',
-      preview: ['✂️', '🧵', '🔘'],
-      subscribers: 28,
-      views: 189
-    },
-    {
-      id: 4,
-      title: 'Math Made Fun',
-      description: 'Hands-on math activities for early learners',
-      itemCount: 15,
-      isPrivate: false,
-      lastUpdated: '5 days ago',
-      preview: ['🔢', '📊', '🧮'],
-      subscribers: 32,
-      views: 156
+
+  useEffect(() => {
+    if (activeTab === 'my-collections') {
+      const fetchCollections = async () => {
+        setIsLoading(true);
+        setError(null);
+        try {
+          const response = await api.get('/collections');
+          setMyCollections(response.data);
+        } catch (err) {
+          setError('Failed to load your collections.');
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      fetchCollections();
     }
-  ];
+  }, [activeTab]);
+
+  const handleCreateCollection = async () => {
+    if (!newCollectionName.trim()) return;
+    setIsCreating(true);
+    setError(null);
+    try {
+      const response = await api.post('/collections', {
+        name: newCollectionName,
+        description: newCollectionDesc,
+      });
+      setMyCollections([response.data, ...myCollections]);
+      setShowCreateModal(false);
+      setNewCollectionName('');
+      setNewCollectionDesc('');
+    } catch (err) {
+      setError('Could not create the collection.');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const filteredMyCollections = myCollections.filter(collection =>
+    collection.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (collection.description || '').toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const publicCollections = [
     {
@@ -89,11 +95,6 @@ const Screen10State1CollectionsOverview = () => {
       rating: 4.7
     }
   ];
-
-  const filteredMyCollections = myCollections.filter(collection =>
-    collection.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    collection.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
 
   const filteredPublicCollections = publicCollections.filter(collection =>
     collection.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -212,86 +213,91 @@ const Screen10State1CollectionsOverview = () => {
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-8 py-8">
         {activeTab === 'my-collections' ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredMyCollections.map((collection) => (
-              <div
-                key={collection.id}
-                className="bg-[#FFFFFF] rounded-2xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-[#E8E8E8] hover:shadow-[0_4px_16px_rgba(0,0,0,0.1)] hover:scale-[1.02] transition-all duration-300 group cursor-pointer"
-              >
-                {/* Privacy Status */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    {collection.isPrivate ? (
-                      <Lock className="text-[#8C8C8C]" size={16} />
-                    ) : (
-                      <Users className="text-[#66BB6A]" size={16} />
+          <>
+            {isLoading && <div className="flex justify-center"><Loader2 className="animate-spin" size={32} /></div>}
+            {error && <div className="text-red-500 text-center"><AlertCircle className="inline-block mr-2" />{error}</div>}
+            {!isLoading && !error && (
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredMyCollections.map((collection) => (
+                  <div
+                    key={collection.id}
+                    className="bg-[#FFFFFF] rounded-2xl p-6 shadow-[0_1px_3px_rgba(0,0,0,0.08)] border border-[#E8E8E8] hover:shadow-[0_4px_16px_rgba(0,0,0,0.1)] hover:scale-[1.02] transition-all duration-300 group cursor-pointer"
+                  >
+                    {/* Privacy Status */}
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        {collection.isPrivate ? (
+                          <Lock className="text-[#8C8C8C]" size={16} />
+                        ) : (
+                          <Users className="text-[#66BB6A]" size={16} />
+                        )}
+                        <span className="text-[12px] text-[#8C8C8C]">
+                          {collection.isPrivate ? 'Private' : 'Public'}
+                        </span>
+                      </div>
+                      <button className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <MoreVertical className="text-[#8C8C8C]" size={16} />
+                      </button>
+                    </div>
+
+                    {/* Preview Icons */}
+                    <div className="flex items-center gap-2 mb-4">
+                      {collection.preview.map((emoji, index) => (
+                        <div key={index} className="w-12 h-12 bg-[#E8F5E8] rounded-xl flex items-center justify-center text-xl">
+                          {emoji}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Collection Info */}
+                    <div className="mb-4">
+                      <h3 className="text-[18px] font-medium text-[#2C2C2C] mb-2 group-hover:text-[#2E7D32] transition-colors">
+                        {collection.name}
+                      </h3>
+                      <p className="text-[14px] text-[#8C8C8C] line-clamp-2 mb-3">
+                        {collection.description}
+                      </p>
+                      
+                      <div className="flex items-center gap-4 text-[12px] text-[#8C8C8C]">
+                        <span>{collection._count?.collectionItems || 0} activities</span>
+                        <span>•</span>
+                        <span>Updated {collection.lastUpdated}</span>
+                      </div>
+                    </div>
+
+                    {/* Stats */}
+                    {!collection.isPrivate && (
+                      <div className="flex items-center justify-between pt-4 border-t border-[#F0F0F0]">
+                        <div className="flex items-center gap-4 text-[12px] text-[#8C8C8C]">
+                          <div className="flex items-center gap-1">
+                            <Users size={12} />
+                            {collection.subscribers} followers
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Eye size={12} />
+                            {collection.views} views
+                          </div>
+                        </div>
+                      </div>
                     )}
-                    <span className="text-[12px] text-[#8C8C8C]">
-                      {collection.isPrivate ? 'Private' : 'Public'}
-                    </span>
                   </div>
-                  <button className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <MoreVertical className="text-[#8C8C8C]" size={16} />
-                  </button>
-                </div>
+                ))}
 
-                {/* Preview Icons */}
-                <div className="flex items-center gap-2 mb-4">
-                  {collection.preview.map((emoji, index) => (
-                    <div key={index} className="w-12 h-12 bg-[#E8F5E8] rounded-xl flex items-center justify-center text-xl">
-                      {emoji}
-                    </div>
-                  ))}
-                </div>
-
-                {/* Collection Info */}
-                <div className="mb-4">
-                  <h3 className="text-[18px] font-medium text-[#2C2C2C] mb-2 group-hover:text-[#2E7D32] transition-colors">
-                    {collection.title}
+                <div
+                  onClick={() => setShowCreateModal(true)}
+                  className="bg-[#F8F9F8] border-2 border-dashed border-[#CCCCCC] rounded-2xl p-6 hover:border-[#2E7D32] hover:bg-[#E8F5E8] transition-all duration-300 cursor-pointer group flex flex-col items-center justify-center text-center min-h-[200px]"
+                >
+                  <Plus className="text-[#8C8C8C] group-hover:text-[#2E7D32] mb-3" size={32} />
+                  <h3 className="text-[16px] font-medium text-[#8C8C8C] group-hover:text-[#2E7D32] mb-2">
+                    Create New Collection
                   </h3>
-                  <p className="text-[14px] text-[#8C8C8C] line-clamp-2 mb-3">
-                    {collection.description}
+                  <p className="text-[14px] text-[#8C8C8C]">
+                    Organize your favorite activities
                   </p>
-                  
-                  <div className="flex items-center gap-4 text-[12px] text-[#8C8C8C]">
-                    <span>{collection.itemCount} activities</span>
-                    <span>•</span>
-                    <span>Updated {collection.lastUpdated}</span>
-                  </div>
                 </div>
-
-                {/* Stats */}
-                {!collection.isPrivate && (
-                  <div className="flex items-center justify-between pt-4 border-t border-[#F0F0F0]">
-                    <div className="flex items-center gap-4 text-[12px] text-[#8C8C8C]">
-                      <div className="flex items-center gap-1">
-                        <Users size={12} />
-                        {collection.subscribers} followers
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Eye size={12} />
-                        {collection.views} views
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
-            ))}
-
-            {/* Create Collection Card */}
-            <div
-              onClick={() => setShowCreateModal(true)}
-              className="bg-[#F8F9F8] border-2 border-dashed border-[#CCCCCC] rounded-2xl p-6 hover:border-[#2E7D32] hover:bg-[#E8F5E8] transition-all duration-300 cursor-pointer group flex flex-col items-center justify-center text-center min-h-[200px]"
-            >
-              <Plus className="text-[#8C8C8C] group-hover:text-[#2E7D32] mb-3" size={32} />
-              <h3 className="text-[16px] font-medium text-[#8C8C8C] group-hover:text-[#2E7D32] mb-2">
-                Create New Collection
-              </h3>
-              <p className="text-[14px] text-[#8C8C8C]">
-                Organize your favorite activities
-              </p>
-            </div>
-          </div>
+            )}
+          </>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredPublicCollections.filter(c => c.isFollowing).map((collection) => (
@@ -356,62 +362,26 @@ const Screen10State1CollectionsOverview = () => {
       {/* Create Collection Modal */}
       {showCreateModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-[#FFFFFF] rounded-2xl p-6 max-w-md w-full mx-4 shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-[18px] font-medium text-[#2C2C2C]">Create New Collection</h3>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="w-8 h-8 bg-[#F8F9F8] rounded-lg flex items-center justify-center hover:bg-[#E8E8E8] transition-colors"
-              >
-                ×
-              </button>
-            </div>
-            
-            <div className="space-y-4">
-              <div>
-                <label className="block text-[14px] font-medium text-[#2C2C2C] mb-2">
-                  Collection Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="Enter collection name..."
-                  className="w-full h-12 px-4 rounded-lg border border-[#E8E8E8] focus:border-[#2E7D32] focus:shadow-[0_0_0_3px_rgba(232,245,232,1)] bg-[#FFFFFF] text-[#2C2C2C] placeholder-[#8C8C8C] transition-all duration-200 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[14px] font-medium text-[#2C2C2C] mb-2">
-                  Description
-                </label>
-                <textarea
-                  placeholder="Describe your collection..."
-                  className="w-full h-24 px-4 py-3 rounded-lg border border-[#E8E8E8] focus:border-[#2E7D32] focus:shadow-[0_0_0_3px_rgba(232,245,232,1)] bg-[#FFFFFF] text-[#2C2C2C] placeholder-[#8C8C8C] transition-all duration-200 outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 text-[#2E7D32] rounded border-[#CCCCCC] focus:ring-[#2E7D32]"
-                  />
-                  <span className="text-[14px] text-[#2C2C2C]">Make this collection public</span>
-                </label>
-                <p className="text-[12px] text-[#8C8C8C] mt-1 ml-7">
-                  Other users can discover and follow your collection
-                </p>
-              </div>
-            </div>
-            
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setShowCreateModal(false)}
-                className="flex-1 border-2 border-[#E8E8E8] text-[#5C5C5C] bg-transparent h-12 rounded-xl font-medium text-base hover:bg-[#F8F9F8] transition-all duration-300"
-              >
-                Cancel
-              </button>
-              <button className="flex-1 bg-[#2E7D32] text-white h-12 rounded-xl font-medium text-base hover:bg-[#1B5E20] transition-all duration-300">
-                Create Collection
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 className="text-lg font-medium mb-4">Create New Collection</h3>
+            <input
+              type="text"
+              placeholder="Collection Name"
+              value={newCollectionName}
+              onChange={(e) => setNewCollectionName(e.target.value)}
+              className="w-full p-2 border rounded-md mb-2"
+            />
+            <textarea
+              placeholder="Description (optional)"
+              value={newCollectionDesc}
+              onChange={(e) => setNewCollectionDesc(e.target.value)}
+              className="w-full p-2 border rounded-md mb-4"
+              rows="3"
+            />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-md border">Cancel</button>
+              <button onClick={handleCreateCollection} disabled={isCreating} className="px-4 py-2 rounded-md bg-green-600 text-white disabled:bg-gray-400">
+                {isCreating ? <Loader2 className="animate-spin" /> : 'Create'}
               </button>
             </div>
           </div>

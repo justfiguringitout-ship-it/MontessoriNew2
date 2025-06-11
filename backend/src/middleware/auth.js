@@ -8,6 +8,9 @@ export const authenticateToken = async (req, res, next) => {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
 
+    console.log('Auth middleware - Header:', authHeader ? 'Present' : 'Missing');
+    console.log('Auth middleware - Token:', token ? token.substring(0, 20) + '...' : 'No token');
+
     if (!token) {
       return res.status(401).json({
         success: false,
@@ -16,6 +19,7 @@ export const authenticateToken = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
+    console.log('Auth middleware - Token decoded successfully, userId:', decoded.userId);
     
     // Get user from database
     const user = await prisma.user.findUnique({
@@ -31,15 +35,18 @@ export const authenticateToken = async (req, res, next) => {
     });
 
     if (!user || user.deletedAt) {
+      console.log('Auth middleware - User not found or deleted');
       return res.status(401).json({
         success: false,
         error: 'User not found'
       });
     }
 
+    console.log('Auth middleware - User found:', user.email, 'Subscription:', user.subscription?.tier);
     req.user = user;
     next();
   } catch (error) {
+    console.log('Auth middleware - Error:', error.name, error.message);
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({
         success: false,

@@ -2,45 +2,62 @@ import { Storage } from '@google-cloud/storage';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 
+// backend/src/services/file/StorageService.js
+// keep these outside the class – simple singleton
+let bucketInitialised = false;
+let bucketInstance;   // optional: reuse the Storage bucket object
+
 export class StorageService {
   constructor() {
+    if (bucketInstance) {
+      // reuse the first-created bucket & storage client
+      this.bucket = bucketInstance;
+      return;
+    }
+
     this.storage = new Storage({
       projectId: process.env.GCS_PROJECT_ID,
-      keyFilename: process.env.GCS_KEY_FILE,
+      keyFilename: process.env.GCS_KEYFILE_PATH,
     });
-    
     this.bucketName = process.env.GCS_BUCKET_NAME;
     this.bucket = this.storage.bucket(this.bucketName);
-    
-    // Ensure bucket exists and is configured
-    this.initializeBucket();
+
+    if (!bucketInitialised) {
+      this.initialiseBucketOnce()
+        .catch(err => console.error('❌ GCS init:', err.message));
+    }
+
+    // remember singleton values
+    bucketInitialised = true;
+    bucketInstance    = this.bucket;
   }
 
-  async initializeBucket() {
-    try {
-      const [exists] = await this.bucket.exists();
-      if (!exists) {
-        console.log(`Creating bucket ${this.bucketName}...`);
-        await this.bucket.create({
-          location: 'US',
-          storageClass: 'STANDARD',
-        });
-      }
-
-      // Set CORS configuration for web access
-      await this.bucket.setCorsConfiguration([
-        {
-          maxAgeSeconds: 3600,
-          method: ['GET', 'HEAD'],
-          origin: [process.env.FRONTEND_URL || 'http://localhost:3000'],
-          responseHeader: ['Content-Type', 'Access-Control-Allow-Origin'],
-        },
-      ]);
-
-      console.log(`✅ Google Cloud Storage bucket ${this.bucketName} ready`);
-    } catch (error) {
-      console.error('❌ Failed to initialize GCS bucket:', error.message);
+  async initialiseBucketOnce() {
+    // 1) create bucket if it does not exist
+    const [exists] = await this.bucket.exists();
+    if (!exists) {
+      await this.bucket.create({ location: 'US', storageClass: 'STANDARD' });
+      console.log(`✅ Created bucket ${this.bucketName}`);
     }
+
+    // 2) only update CORS if it's *different* (avoids needless writes)
+    const desiredCors = [{
+      maxAgeSeconds: 3600,
+      method: ['GET', 'HEAD'],
+      origin: [process.env.FRONTEND_URL || 'http://localhost:3000'],
+      responseHeader: ['Content-Type', 'Access-Control-Allow-Origin']
+    }];
+
+    const [metaData] = await this.bucket.getMetadata();
+    const currentCors = metaData.cors;
+
+    const same = JSON.stringify(currentCors) === JSON.stringify(desiredCors);
+    if (!same) {
+      await this.bucket.setCorsConfiguration(desiredCors);
+      console.log(`✅ CORS updated for ${this.bucketName}`);
+    }
+
+    console.log(`✅ Google Cloud Storage bucket ${this.bucketName} ready`);
   }
 
   generateFileName(contentType, description, userId) {

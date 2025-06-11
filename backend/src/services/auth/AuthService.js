@@ -190,9 +190,6 @@ export class AuthService {
       throw new Error('User not found');
     }
     
-    // Blacklist the old refresh token to prevent reuse
-    await blacklistToken(token);
-
     // Generate new tokens
     const { accessToken, refreshToken: newRefreshToken } = this.generateTokens(user);
     

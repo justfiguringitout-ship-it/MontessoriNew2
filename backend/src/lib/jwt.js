@@ -2,8 +2,6 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import redisClient from '../config/redis.js';
 
-const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_TOKEN_SECRET || 'your_access_token_secret';
-const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_TOKEN_SECRET || 'your_refresh_token_secret';
 const ACCESS_TOKEN_EXPIRATION = process.env.JWT_ACCESS_TOKEN_EXPIRATION || '15m';
 const REFRESH_TOKEN_EXPIRATION = process.env.JWT_REFRESH_TOKEN_EXPIRATION || '7d';
 
@@ -13,7 +11,11 @@ const REFRESH_TOKEN_EXPIRATION = process.env.JWT_REFRESH_TOKEN_EXPIRATION || '7d
  * @returns {string} The generated access token.
  */
 export const generateAccessToken = (payload) => {
-  return jwt.sign(payload, ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_EXPIRATION });
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
+    throw new Error('JWT_ACCESS_SECRET is not defined in environment variables');
+  }
+  return jwt.sign(payload, secret, { expiresIn: ACCESS_TOKEN_EXPIRATION });
 };
 
 /**
@@ -22,7 +24,11 @@ export const generateAccessToken = (payload) => {
  * @returns {string} The generated refresh token.
  */
 export const generateRefreshToken = (payload) => {
-  return jwt.sign(payload, REFRESH_TOKEN_SECRET, { expiresIn: REFRESH_TOKEN_EXPIRATION });
+  const secret = process.env.JWT_REFRESH_SECRET;
+  if (!secret) {
+    throw new Error('JWT_REFRESH_SECRET is not defined in environment variables');
+  }
+  return jwt.sign(payload, secret, { expiresIn: REFRESH_TOKEN_EXPIRATION });
 };
 
 /**
@@ -32,7 +38,15 @@ export const generateRefreshToken = (payload) => {
  * @returns {object|null} The decoded payload if valid, otherwise null.
  */
 export const verifyToken = (token, isRefreshToken = false) => {
-  const secret = isRefreshToken ? REFRESH_TOKEN_SECRET : ACCESS_TOKEN_SECRET;
+  const secret = isRefreshToken 
+    ? process.env.JWT_REFRESH_SECRET 
+    : process.env.JWT_ACCESS_SECRET;
+  
+  if (!secret) {
+    console.error(`JWT secret for ${isRefreshToken ? 'refresh' : 'access'} token is not defined.`);
+    return null;
+  }
+
   try {
     return jwt.verify(token, secret);
   } catch (error) {

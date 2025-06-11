@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { FileService } from '../file/FileService.js';
 import { ContentValidationService } from '../validation/ContentValidationService.js';
 import { UsageTrackingService } from '../usage/UsageTrackingService.js';
+import { PDFGenerationService } from '../file/PDFGenerationService.js';
 
 const prisma = new PrismaClient();
 
@@ -10,6 +11,7 @@ export class MathWorksheetService {
     this.fileService = new FileService();
     this.validator = new ContentValidationService();
     this.usageTracker = new UsageTrackingService();
+    this.pdfService = new PDFGenerationService();
 
     // Age-appropriate number ranges
     this.numberRanges = {
@@ -559,5 +561,125 @@ export class MathWorksheetService {
       console.error('Failed to update worksheet config:', error);
       throw error;
     }
+  }
+
+  /**
+   * Generates a math worksheet PDF.
+   * @param {object} options - The options for worksheet generation.
+   * @param {string} options.problemType - The type of problems (e.g., 'addition', 'subtraction').
+   * @param {string} options.difficulty - The difficulty level (e.g., 'easy', 'medium', 'hard').
+   * @param {number} [options.problemCount] - The number of problems to generate.
+   * @returns {Promise<Buffer>} A promise that resolves with the generated PDF as a Buffer.
+   */
+  async generateWorksheet({ problemType, difficulty, problemCount = 20 }) {
+    try {
+      // 1. Generate a list of math problems
+      const problems = this.generateProblems(problemType, difficulty, problemCount);
+
+      // 2. Generate tags
+      const tags = this.generateTags(problemType, difficulty);
+
+      // 3. Create the PDF with the generated problems
+      const pdfBuffer = await this.createWorksheetPDF(problems, problemType, difficulty);
+      
+      return { pdfBuffer, tags };
+    } catch (error) {
+      console.error('Error generating math worksheet:', error);
+      throw new Error('Failed to generate math worksheet.');
+    }
+  }
+
+  /**
+   * Generates an array of math problems.
+   * @private
+   */
+  generateProblems(problemType, difficulty, problemCount) {
+    const problems = [];
+    const difficultyRanges = {
+      easy: { min: 1, max: 10 },
+      medium: { min: 10, max: 50 },
+      hard: { min: 50, max: 100 },
+    };
+    const range = difficultyRanges[difficulty] || difficultyRanges.easy;
+
+    for (let i = 0; i < problemCount; i++) {
+      const num1 = Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+      const num2 = Math.floor(Math.random() * (range.max - range.min + 1)) + range.min;
+      
+      let operator;
+      switch (problemType) {
+        case 'addition':
+          operator = '+';
+          break;
+        case 'subtraction':
+          operator = '-';
+          // Ensure result isn't negative for subtraction
+          if (num1 < num2) {
+            [problems[i], problems[i+1]] = [problems[i+1], problems[i]]; // Swap
+          }
+          break;
+        default:
+          operator = '+';
+      }
+      problems.push({ num1, num2, operator });
+    }
+    return problems;
+  }
+
+  /**
+   * Creates the PDF document for the worksheet.
+   * @private
+   */
+  async createWorksheetPDF(problems, problemType, difficulty) {
+    const pdfDoc = await this.pdfService.createNewPDF();
+    const page = this.pdfService.addPage(pdfDoc);
+    const font = await this.pdfService.embedFont(pdfDoc);
+
+    const { width, height } = page.getSize();
+    let y = height - 60;
+
+    this.pdfService.drawText({
+      page,
+      text: `${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} ${problemType.charAt(0).toUpperCase() + problemType.slice(1)} Practice`,
+      font,
+      size: 24,
+      x: 50,
+      y,
+    });
+    y -= 40;
+
+    // Arrange problems in columns
+    const columns = 2;
+    const columnWidth = width / columns;
+    const rowHeight = 30;
+    let currentX = 50;
+
+    problems.forEach((problem, index) => {
+      if (index > 0 && index % (problems.length / columns) === 0) {
+        currentX += columnWidth;
+        y = height - 100;
+      }
+      
+      this.pdfService.drawText({
+        page,
+        text: `${problem.num1} ${problem.operator} ${problem.num2} = ___`,
+        font,
+        size: 18,
+        x: currentX,
+        y,
+      });
+      y -= rowHeight;
+    });
+
+    return this.pdfService.saveToBuffer(pdfDoc);
+  }
+
+  /**
+   * Generates a list of relevant tags for the math worksheet.
+   * @private
+   */
+  generateTags(problemType, difficulty) {
+    // For math, we can use deterministic tags instead of AI
+    return ['math', problemType, difficulty];
   }
 }

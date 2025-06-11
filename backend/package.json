@@ -16,7 +16,7 @@
     "db:studio": "npx prisma studio"
   },
   "dependencies": {
-    "@google-cloud/storage": "^7.15.0",
+    "@google-cloud/storage": "^7.16.0",
     "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^6.2.0",
     "axios": "^1.9.0",
@@ -36,6 +36,7 @@
     "openai": "^4.79.0",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
+    "pdf-lib": "^1.17.1",
     "pdfkit": "^0.16.0",
     "prisma": "^6.2.0",
     "react-router-dom": "^7.6.2",

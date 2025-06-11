@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 import passport from 'passport';
 import expressSession from 'express-session';
@@ -18,12 +18,11 @@ import contentRoutes from './routes/content.js';
 import generationRoutes from './routes/generation.js';
 import userRoutes from './routes/user.js';
 import adminRoutes from './routes/admin.js';
+import fileRoutes from './routes/file.js';
+import collectionRoutes from './routes/collections.js';
 
 // Import Passport configuration
 import './config/passport.js';
-
-// Load environment variables
-dotenv.config();
 
 const app = express();
 const prisma = new PrismaClient();
@@ -55,7 +54,14 @@ app.use(limiter);
 */
 
 // Body parsing middleware
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    if (req.originalUrl.startsWith('/api/subscription/webhook')) {
+      req.rawBody = buf;
+    }
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Session middleware (required for Passport OAuth)
@@ -105,6 +111,8 @@ app.use('/api/content', contentRoutes);
 app.use('/api/generate', generationRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/files', fileRoutes);
+app.use('/api/collections', collectionRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
